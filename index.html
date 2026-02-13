@@ -1,0 +1,474 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>一包化イメージジェネレーター</title>
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, 'Hiragino Kaku Gothic ProN', 'Noto Sans JP', sans-serif;
+    background: #ffffff;
+    color: #333;
+    min-height: 100vh;
+  }
+  h1 {
+    text-align: center;
+    padding: 20px;
+    background: #2c3e50;
+    color: white;
+    font-size: 1.4em;
+  }
+  .container {
+    display: flex;
+    gap: 30px;
+    max-width: 1200px;
+    margin: 30px auto;
+    padding: 0 20px;
+  }
+  .form-panel {
+    flex: 0 0 320px;
+    background: white;
+    border-radius: 12px;
+    padding: 24px;
+    box-shadow: 0 2px 8px rgba(0,0,0,0.1);
+    height: fit-content;
+  }
+  .form-group {
+    margin-bottom: 20px;
+  }
+  .form-group label {
+    display: block;
+    font-weight: bold;
+    margin-bottom: 6px;
+    font-size: 0.95em;
+  }
+  .form-group select,
+  .form-group input[type="number"],
+  .form-group input[type="text"] {
+    width: 100%;
+    padding: 10px 12px;
+    border: 2px solid #ddd;
+    border-radius: 8px;
+    font-size: 1em;
+    transition: border-color 0.2s;
+  }
+  .form-group select:focus,
+  .form-group input:focus {
+    outline: none;
+    border-color: #3498db;
+  }
+  .balloon-inputs {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+  .balloon-input-row {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .balloon-input-row span {
+    font-size: 0.85em;
+    color: #666;
+    white-space: nowrap;
+    min-width: 50px;
+  }
+  .balloon-input-row input {
+    flex: 1;
+  }
+  .btn {
+    width: 100%;
+    padding: 12px;
+    border: none;
+    border-radius: 8px;
+    font-size: 1em;
+    font-weight: bold;
+    cursor: pointer;
+    transition: background 0.2s;
+    margin-bottom: 10px;
+  }
+  .btn-generate {
+    background: #3498db;
+    color: white;
+  }
+  .btn-generate:hover {
+    background: #2980b9;
+  }
+  .btn-download {
+    background: #27ae60;
+    color: white;
+  }
+  .btn-download:hover {
+    background: #219a52;
+  }
+  .preview-panel {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    align-items: flex-end;
+  }
+  .preview-panel h2 {
+    margin-bottom: 16px;
+    color: #555;
+    font-size: 1.1em;
+  }
+  .canvas-wrapper {
+    background: white;
+    border-radius: 12px;
+    padding: 20px;
+    box-shadow: 0 2px 8px rgba(0,0,0,0.1);
+    display: inline-block;
+  }
+  canvas {
+    display: block;
+    max-width: 100%;
+    height: auto;
+  }
+  .amazon-link {
+    text-align: center;
+    padding: 24px 20px 32px;
+    max-width: 1200px;
+    margin: 0 auto;
+  }
+  .amazon-link a {
+    display: inline-block;
+    background: #ff9900;
+    color: #000;
+    font-weight: bold;
+    font-size: 1em;
+    padding: 14px 32px;
+    border-radius: 8px;
+    text-decoration: none;
+    transition: background 0.2s;
+  }
+  .amazon-link a:hover {
+    background: #e68a00;
+  }
+  @media (max-width: 768px) {
+    .container {
+      flex-direction: column;
+    }
+    .form-panel {
+      flex: none;
+    }
+  }
+</style>
+</head>
+<body>
+
+<h1>一包化イメージジェネレーター</h1>
+
+<div class="container">
+  <div class="form-panel">
+    <div class="form-group">
+      <label for="packCount">パック数</label>
+      <select id="packCount">
+        <option value="1">1パック</option>
+        <option value="2">2パック</option>
+        <option value="3">3パック</option>
+        <option value="4" selected>4パック</option>
+      </select>
+    </div>
+
+    <div class="form-group">
+      <label for="tabletCount">前面パックの錠数</label>
+      <input type="number" id="tabletCount" value="3" min="1" max="99">
+    </div>
+
+    <div class="form-group">
+      <label>袋1（前面）の注意書き</label>
+      <input type="text" id="frontNote" placeholder="例: 食後に服用">
+    </div>
+
+    <div class="form-group">
+      <label>背面パックの内容（吹き出し）</label>
+      <div class="balloon-inputs" id="balloonInputs">
+        <!-- 動的に生成 -->
+      </div>
+    </div>
+
+    <div class="form-group">
+      <label>
+        <input type="checkbox" id="optionPackEnabled"> オプションパックを追加
+      </label>
+    </div>
+
+    <div id="optionPackSection" style="display:none;">
+      <div class="form-group">
+        <label for="optionNote">オプションパックの注意書き</label>
+        <input type="text" id="optionNote" placeholder="例: 朝食前">
+      </div>
+      <div class="form-group">
+        <label for="optionTablets">オプションパックの錠数</label>
+        <input type="number" id="optionTablets" value="1" min="1" max="99">
+      </div>
+    </div>
+
+    <button class="btn btn-generate" onclick="generate()">画像を生成</button>
+    <button class="btn btn-download" onclick="downloadPNG()">PNGダウンロード</button>
+  </div>
+
+  <div class="preview-panel">
+    <h2>プレビュー</h2>
+    <div class="canvas-wrapper">
+      <canvas id="canvas" width="1000" height="750"></canvas>
+    </div>
+  </div>
+</div>
+
+<div class="amazon-link">
+  <a href="https://www.amazon.co.jp?&linkCode=ll2&tag=bigdrives-22&linkId=7656d326d5595683b1b67e106e5ee025&ref_=as_li_ss_tl" target="_blank" rel="noopener noreferrer">
+    Amazon.co.jp で一包化関連用品を探す
+  </a>
+</div>
+
+<script>
+const canvas = document.getElementById('canvas');
+const ctx = canvas.getContext('2d');
+
+const packCountEl = document.getElementById('packCount');
+const tabletCountEl = document.getElementById('tabletCount');
+const balloonInputsEl = document.getElementById('balloonInputs');
+
+// パック数変更時に吹き出し入力欄を更新
+packCountEl.addEventListener('change', updateBalloonInputs);
+
+// オプションパック表示切替
+document.getElementById('optionPackEnabled').addEventListener('change', function() {
+  document.getElementById('optionPackSection').style.display = this.checked ? 'block' : 'none';
+});
+
+function updateBalloonInputs() {
+  const count = parseInt(packCountEl.value);
+  balloonInputsEl.innerHTML = '';
+  // 背面パック = パック数 - 1（前面パック以外）
+  const backPacks = count - 1;
+  if (backPacks <= 0) {
+    balloonInputsEl.innerHTML = '<span style="color:#999;font-size:0.85em;">背面パックなし</span>';
+    return;
+  }
+  for (let i = 0; i < backPacks; i++) {
+    const row = document.createElement('div');
+    row.className = 'balloon-input-row';
+    row.innerHTML = `
+      <span>袋${i + 2}:</span>
+      <input type="text" class="balloon-text" placeholder="例: ロキソニン 60mg" value="">
+    `;
+    balloonInputsEl.appendChild(row);
+  }
+}
+
+function drawPack(x, y, w, h, lineWidth) {
+  ctx.fillStyle = '#ffffff';
+  ctx.fillRect(x, y, w, h);
+  ctx.strokeStyle = '#000000';
+  ctx.lineWidth = lineWidth;
+  ctx.strokeRect(x, y, w, h);
+}
+
+// 吹き出し描画: 左辺から尻尾が出るタイプ
+// balloonLeft = 吹き出し本体の左端X, balloonCY = 中央Y
+// pointX, pointY = 尻尾の先端（パックの見える部分を指す）
+function drawBalloon(balloonLeft, balloonCY, text, pointX, pointY) {
+  ctx.font = 'bold 20px "Hiragino Kaku Gothic ProN", "Noto Sans JP", sans-serif';
+  const lines = text.split('\n');
+  const lineHeight = 28;
+  let maxWidth = 0;
+  for (const line of lines) {
+    const m = ctx.measureText(line);
+    if (m.width > maxWidth) maxWidth = m.width;
+  }
+
+  const padX = 18;
+  const padY = 12;
+  const bw = maxWidth + padX * 2;
+  const bh = lines.length * lineHeight + padY * 2;
+  const bx = balloonLeft;
+  const by = balloonCY - bh / 2;
+  const r = 10;
+  const cx = bx + bw / 2;
+
+  // 尻尾の付け根は左辺の中央付近
+  const tailH = 16;
+  const tailBaseY = by + bh * 0.35;
+
+  // 吹き出し本体 + 左辺から出る尻尾を一つのパスで描画
+  ctx.beginPath();
+  ctx.moveTo(bx + r, by);
+  ctx.lineTo(bx + bw - r, by);
+  ctx.quadraticCurveTo(bx + bw, by, bx + bw, by + r);
+  ctx.lineTo(bx + bw, by + bh - r);
+  ctx.quadraticCurveTo(bx + bw, by + bh, bx + bw - r, by + bh);
+  ctx.lineTo(bx + r, by + bh);
+  ctx.quadraticCurveTo(bx, by + bh, bx, by + bh - r);
+  // 尻尾の下側
+  ctx.lineTo(bx, tailBaseY + tailH);
+  // 尻尾の先端
+  ctx.lineTo(pointX, pointY);
+  // 尻尾の上側
+  ctx.lineTo(bx, tailBaseY);
+  ctx.lineTo(bx, by + r);
+  ctx.quadraticCurveTo(bx, by, bx + r, by);
+  ctx.closePath();
+
+  ctx.fillStyle = '#ffffff';
+  ctx.fill();
+  ctx.strokeStyle = '#333333';
+  ctx.lineWidth = 2.5;
+  ctx.stroke();
+
+  // テキスト
+  ctx.fillStyle = '#333333';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  for (let i = 0; i < lines.length; i++) {
+    const ty = by + padY + lineHeight / 2 + i * lineHeight;
+    ctx.fillText(lines[i], cx, ty);
+  }
+  ctx.textAlign = 'start';
+}
+
+function generate() {
+  const packCount = parseInt(packCountEl.value);
+  const tabletCount = parseInt(tabletCountEl.value) || 0;
+  const frontNote = document.getElementById('frontNote').value;
+  const balloonTexts = [];
+  document.querySelectorAll('.balloon-text').forEach(input => {
+    balloonTexts.push(input.value);
+  });
+
+  // キャンバスクリア
+  ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+  const packW = 360;
+  const packH = 410;
+  const borderW = 14;
+  const offsetX = 45;
+  const offsetY = 45;
+
+  // パックエリアを左側に寄せ、右側に吹き出しスペースを確保
+  const baseX = 40;
+  const baseY = 80;
+
+  // パックの配置計算（後ろから前へ描画）
+  // 一番後ろ（右上）→ 一番前（左下）
+  const packs = [];
+  for (let i = 0; i < packCount; i++) {
+    const idx = packCount - 1 - i; // 後ろから
+    const x = baseX + idx * offsetX;
+    const y = baseY + idx * offsetY;
+    packs.push({ x, y });
+  }
+
+  // 後ろから描画
+  for (let i = 0; i < packs.length; i++) {
+    const p = packs[i];
+    drawPack(p.x, p.y, packW, packH, borderW);
+  }
+
+  // 一番前のパック（最後に描画されたもの）にテキスト
+  const frontPack = packs[packs.length - 1];
+  const fpCX = frontPack.x + packW / 2;
+  const fpCY = frontPack.y + packH / 2;
+
+  if (frontNote) {
+    // 錠数を左寄り、注意書きを右寄りに並べる
+    ctx.font = 'bold 52px "Hiragino Kaku Gothic ProN", "Noto Sans JP", sans-serif';
+    ctx.fillStyle = '#000000';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(`${tabletCount}錠`, fpCX - 60, fpCY);
+
+    ctx.font = 'bold 24px "Hiragino Kaku Gothic ProN", "Noto Sans JP", sans-serif';
+    ctx.fillStyle = '#555555';
+    ctx.textAlign = 'left';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(frontNote, fpCX + 20, fpCY);
+    ctx.textAlign = 'start';
+  } else {
+    ctx.font = 'bold 56px "Hiragino Kaku Gothic ProN", "Noto Sans JP", sans-serif';
+    ctx.fillStyle = '#000000';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(`${tabletCount}錠`, fpCX, fpCY);
+    ctx.textAlign = 'start';
+  }
+
+  // 背面パックに吹き出し
+  // packs[0]が一番後ろ(右上)、packs[last]が一番前(左下)
+  // balloonTexts[0]=袋2, [1]=袋3, [2]=袋4
+  // 袋2(前から2番目) = packs[packs.length-2]
+  // 袋3(前から3番目) = packs[packs.length-3]
+  for (let bi = 0; bi < balloonTexts.length; bi++) {
+    const text = balloonTexts[bi] || '';
+    if (!text) continue;
+
+    // 袋(bi+2) = packs[packs.length - 2 - bi]
+    const packIdx = packs.length - 2 - bi;
+    if (packIdx < 0) continue;
+    const p = packs[packIdx];
+
+    // このパックの右端の見える帯の中央を尻尾が指す
+    // 右端帯: 前のパック(packIdx+1)の右端(x+packW) ～ このパックの右端(p.x+packW)
+    const frontP = packs[packIdx + 1];
+    const visibleRightX = (frontP.x + packW + p.x + packW) / 2;
+    const visibleRightY = p.y + packH * 0.3;
+
+    // 吹き出し本体：パック群の右外側に配置
+    // 上から順に並ぶように、袋番号に応じてY位置をずらす
+    const balloonLeft = packs[0].x + packW + 30;
+    const balloonCY = 100 + bi * 80;
+
+    drawBalloon(balloonLeft, balloonCY, text, visibleRightX, visibleRightY);
+  }
+
+  // オプションパック（小さいパック、前面パックの左下に重ねる）
+  const optEnabled = document.getElementById('optionPackEnabled').checked;
+  if (optEnabled) {
+    const optNote = document.getElementById('optionNote').value;
+    const optTablets = parseInt(document.getElementById('optionTablets').value) || 0;
+
+    const fp = packs[packs.length - 1];
+    // オプションパックのサイズ（メインの約40%）
+    const optW = Math.round(packW * 0.42);
+    const optH = Math.round(packH * 0.38);
+    const optBorder = 10;
+    // 前面パックの左下から少し前にズラして配置
+    const optX = fp.x - 10;
+    const optY = fp.y + packH - optH + 20;
+
+    drawPack(optX, optY, optW, optH, optBorder);
+
+    // 注意書きを上部に
+    if (optNote) {
+      ctx.font = 'bold 16px "Hiragino Kaku Gothic ProN", "Noto Sans JP", sans-serif';
+      ctx.fillStyle = '#555555';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(optNote, optX + optW / 2, optY + optH * 0.3);
+    }
+
+    // 錠数を下部に
+    ctx.font = 'bold 32px "Hiragino Kaku Gothic ProN", "Noto Sans JP", sans-serif';
+    ctx.fillStyle = '#000000';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(`${optTablets}T`, optX + optW / 2, optY + optH * 0.65);
+    ctx.textAlign = 'start';
+  }
+}
+
+function downloadPNG() {
+  const link = document.createElement('a');
+  link.download = '一包化イメージ.png';
+  link.href = canvas.toDataURL('image/png');
+  link.click();
+}
+
+// 初期化
+updateBalloonInputs();
+generate();
+</script>
+</body>
+</html>
